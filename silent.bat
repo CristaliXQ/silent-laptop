@@ -7,7 +7,7 @@ if errorlevel 1 (
 
 chcp 65001 >nul
 setlocal enabledelayedexpansion
-title SilentLaptop v5.1
+title SilentLaptop v6.0
 set "SD=%LOCALAPPDATA%\SilentLaptop"
 if not exist "%SD%" mkdir "%SD%" >nul 2>nul
 set "PF=%SD%\core.ps1"
@@ -53,7 +53,7 @@ set "CUR_STATE=MAX / NORMAL"
 if exist "%SD%\active.flag" set "CUR_STATE=SILENT (ACTIVE)"
 echo.
 echo  ============================================
-echo               SilentLaptop v5.1
+echo               SilentLaptop v6.0
 echo  ============================================
 echo   Current Status: [ %CUR_STATE% ]
 echo  --------------------------------------------
@@ -107,10 +107,10 @@ $ms       = Join-Path $d 'mon.ps1'
 if (-not (Test-Path $d)) { mkdir $d -Force | Out-Null }
 
 # CONFIG
-$sCpuMax   = 85
-$sCpuFreq  = 2800
-$sBr       = 20
-$sGpu      = 20
+$sCpuMax   = 50
+$sCpuFreq  = 1500
+$sBr       = 15
+$sMonitorSec = 60
 $mCpuFreq  = 0
 $freqGuid  = '75b0ae3f-bce0-45a7-8c89-c9611c25e100'
 $boostGuid = 'be337238-0d82-4146-a960-4f3749d470c7'
@@ -157,7 +157,7 @@ $exProc = @(
     'TextInputHost','ShellExperienceHost','LsaIso','SgrmBroker',
     'SecurityHealthSystray','SystemSettingsBroker',
     'WinStore.App','PresentationFontCache',
-    'Antigravity','language_server',
+    'Antigravity','language_server','ZCode',
     'winws','v2RayTun','v2ray','xray','tun2socks','sing-box',
     'node','python','pythonw','git','rg','fd','curl',
     'java','javaw','loader','SyntaxLoader','SyntaxClient','Prosto','Minecraft','PrismLauncher',
@@ -248,9 +248,9 @@ function Get-GpuMaxPL {
     return (Get-GpuPL)
 }
 function Get-GpuMinPL {
-    $r = nvidia-smi --query-gpu=power.min_limit --format=csv,noheader 2>$null
+    $r = nvidia-smi --query-gpu=power.min_limit --format=csv,noheader,nounits 2>$null
     if ($r -match '(\d+)') { return [int]$matches[1] }
-    return $sGpu
+    return 0
 }
 function Set-GpuPL([int]$v) {
     if ($v -gt 0) { nvidia-smi -pl $v 2>$null | Out-Null }
@@ -292,14 +292,20 @@ function Set-CpuSilent {
     powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCFREQMAX $sCpuFreq >$null 2>$null
     powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFBOOSTMODE 0 >$null 2>$null
     powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFBOOSTMODE 0 >$null 2>$null
-    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFEPP 50 >$null 2>$null
-    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFEPP 50 >$null 2>$null
-    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR SYSCOOLPOL 0 >$null 2>$null
-    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR SYSCOOLPOL 0 >$null 2>$null
-    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMAXCORES 100 >$null 2>$null
-    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMAXCORES 100 >$null 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFEPP 100 >$null 2>$null
+    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFEPP 100 >$null 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFBOOSTPOL 20 >$null 2>$null
+    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFBOOSTPOL 20 >$null 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFINCPOL 2 >$null 2>$null
+    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFINCPOL 2 >$null 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFDECPOL 1 >$null 2>$null
+    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR PERFDECPOL 1 >$null 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMAXCORES 50 >$null 2>$null
+    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMAXCORES 50 >$null 2>$null
     powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES 0 >$null 2>$null
     powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES 0 >$null 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR IDLEDISABLE 0 >$null 2>$null
+    powercfg /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR IDLEDISABLE 0 >$null 2>$null
     powercfg /setacvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 2 >$null 2>$null
     powercfg /setdcvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 2 >$null 2>$null
     Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Name 'ActiveOverlayAcPowerScheme' -Value '961cc777-2547-4f9d-8174-7d86181b8a7a' -EA SilentlyContinue
@@ -411,7 +417,7 @@ function Get-PowerValue([string]$setting, [string]$which) {
 }
 
 function Save-PowerState {
-    $settings = @('PROCTHROTTLEMAX','PROCTHROTTLEMIN',$freqGuid,'PROCFREQMAX','PERFBOOSTMODE','PERFEPP','SYSCOOLPOL','CPMAXCORES','CPMINCORES')
+    $settings = @('PROCTHROTTLEMAX','PROCTHROTTLEMIN',$freqGuid,'PROCFREQMAX','PERFBOOSTMODE','PERFBOOSTPOL','PERFINCPOL','PERFDECPOL','PERFEPP','SYSCOOLPOL','CPMAXCORES','CPMINCORES','IDLEDISABLE')
     $r = @{}
     foreach ($x in $settings) { $r[$x] = @{ AC = Get-PowerValue $x 'AC'; DC = Get-PowerValue $x 'DC' } }
     return $r
@@ -563,6 +569,8 @@ public static class EQ4 {
     public struct P { public uint V; public uint C; public uint S; }
     [DllImport("kernel32.dll",SetLastError=true)]
     public static extern bool SetProcessInformation(IntPtr h,int c,ref P p,int s);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    public static extern bool SetPriorityClass(IntPtr h,uint c);
 }
 "@ -EA SilentlyContinue
 }
@@ -581,13 +589,17 @@ function Apply-Eff([switch]$Restore) {
         if ($_.Path -and $_.Path.StartsWith($w, [StringComparison]::OrdinalIgnoreCase)) { $skip = $true }
         if (-not $skip) {
             $s = New-Object EQ4+P; $s.V = 1; $s.C = 3
-            $s.S = if ($Restore) { 0 } else { 3 }
-            try { [void][EQ4]::SetProcessInformation($_.Handle, 4, [ref]$s, 12) } catch {}
+            $s.S = if ($Restore) { 0 } else { 1 }
             try {
                 if ($Restore) {
-                    if ($_.PriorityClass -in @('Idle','BelowNormal')) { $_.PriorityClass = 'Normal' }
-                } else { $_.PriorityClass = 'BelowNormal' }
-                $c++
+                    if ($_.PriorityClass -eq 'BelowNormal') {
+                        [void][EQ4]::SetPriorityClass($_.Handle, 0x00000020)
+                    }
+                    if ([EQ4]::SetProcessInformation($_.Handle, 4, [ref]$s, 12)) { $c++ }
+                } else {
+                    [void][EQ4]::SetPriorityClass($_.Handle, 0x00004000)
+                    if ([EQ4]::SetProcessInformation($_.Handle, 4, [ref]$s, 12)) { $c++ }
+                }
             } catch {}
         }
     }
@@ -595,13 +607,13 @@ function Apply-Eff([switch]$Restore) {
 }
 
 function Set-AntigravityHigh {
-    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
+    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','ZCode','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
         try { $_.PriorityClass = 'High' } catch {}
     }
 }
 
 function Set-AntigravityNormal {
-    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
+    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','ZCode','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
         try { $_.PriorityClass = 'Normal' } catch {}
     }
 }
@@ -668,7 +680,7 @@ function Create-Mon {
 `$processed = @{}
 
 if (-not ('MQ4' -as [type])) {
-    Add-Type -TypeDefinition "using System;using System.Runtime.InteropServices;public static class MQ4{[StructLayout(LayoutKind.Sequential)]public struct P{public uint V;public uint C;public uint S;}[DllImport(""kernel32.dll"",SetLastError=true)]public static extern bool SetProcessInformation(IntPtr h,int c,ref P p,int s);[DllImport(""kernel32.dll"",SetLastError=true)]public static extern uint SetThreadExecutionState(uint esFlags);}" -EA SilentlyContinue
+    Add-Type -TypeDefinition "using System;using System.Runtime.InteropServices;public static class MQ4{[StructLayout(LayoutKind.Sequential)]public struct P{public uint V;public uint C;public uint S;}[DllImport(""kernel32.dll"",SetLastError=true)]public static extern bool SetProcessInformation(IntPtr h,int c,ref P p,int s);[DllImport(""kernel32.dll"",SetLastError=true)]public static extern bool SetPriorityClass(IntPtr h,uint c);[DllImport(""kernel32.dll"",SetLastError=true)]public static extern uint SetThreadExecutionState(uint esFlags);}" -EA SilentlyContinue
 }
 `$rp = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 
@@ -691,9 +703,9 @@ while (Test-Path `$f) {
         `$sk = `$false
         if (`$_.Path -and `$_.Path.StartsWith(`$w,[StringComparison]::OrdinalIgnoreCase)) { `$sk = `$true }
         if (-not `$sk) {
-            `$s = New-Object MQ4+P; `$s.V=1; `$s.C=3; `$s.S=3
+            `$s = New-Object MQ4+P; `$s.V=1; `$s.C=3; `$s.S=1
+            try { [void][MQ4]::SetPriorityClass(`$_.Handle,0x00004000) } catch {}
             try { [void][MQ4]::SetProcessInformation(`$_.Handle,4,[ref]`$s,12) } catch {}
-            try { if (`$_.PriorityClass -ne 'BelowNormal') { `$_.PriorityClass = 'BelowNormal' } } catch {}
 
             if (`$_.Path -and -not `$processed.ContainsKey(`$_.Path)) {
                 if (-not (Test-Path `$rp)) { New-Item -Path `$rp -Force | Out-Null }
@@ -703,13 +715,13 @@ while (Test-Path `$f) {
         }
     }
 
-    Get-Process -EA SilentlyContinue | Where-Object { `$_.ProcessName -in @('Antigravity','language_server','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
+    Get-Process -EA SilentlyContinue | Where-Object { `$_.ProcessName -in @('Antigravity','language_server','ZCode','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
         try { if (`$_.PriorityClass -ne 'High') { `$_.PriorityClass = 'High' } } catch {}
     }
 
     [MQ4]::SetThreadExecutionState(0x80000041) | Out-Null
     Apply-SilentSettings
-    Start-Sleep -Seconds 15
+    Start-Sleep -Seconds $sMonitorSec
 }
 "@
     $scriptContent | Set-Content $ms -Encoding UTF8
@@ -867,7 +879,7 @@ elseif ($Mode -eq 'Silent' -or ($Mode -eq 'Toggle' -and -not (Test-Silent))) {
 
     Write-Host '  [*] CPU -> quiet cap...'
     Set-CpuSilent; Disable-Turbo
-    Write-Host "  [+] CPU: ${sCpuMax}% cap, boost OFF, passive cooling" -ForegroundColor Green
+    Write-Host "  [+] CPU: max ${sCpuFreq} MHz, ${sCpuMax}% cap, 6 threads, boost OFF" -ForegroundColor Green
     Write-Host ''
 
     Set-GpuIntegrated
@@ -890,7 +902,7 @@ elseif ($Mode -eq 'Silent' -or ($Mode -eq 'Toggle' -and -not (Test-Silent))) {
 
     Write-Host '  [*] Processes (EcoQoS + Idle)...'
     $c = Apply-Eff
-    Write-Host "  [+] $c processes: Idle priority + EcoQoS" -ForegroundColor Green
+    Write-Host "  [+] $c processes: BelowNormal + EcoQoS" -ForegroundColor Green
     Set-AntigravityHigh
     Write-Host '  [+] Antigravity, workers & proxies: High priority' -ForegroundColor Green
     Write-Host ''
@@ -903,13 +915,13 @@ elseif ($Mode -eq 'Silent' -or ($Mode -eq 'Toggle' -and -not (Test-Silent))) {
     Write-Host '  [*] Starting monitor...'
     'active' | Set-Content $flag
     Start-Mon
-    Write-Host '  [+] Monitor ON every 15 sec' -ForegroundColor Green
-    Write-Host '      Auto: Idle + EcoQoS + iGPU for new apps'
+    Write-Host "  [+] Monitor ON every $sMonitorSec sec" -ForegroundColor Green
+    Write-Host '      Auto: BelowNormal + EcoQoS + iGPU for new apps'
     Write-Host ''
 
     Write-Host '  =================================' -ForegroundColor Green
     Write-Host '        SILENT MODE ACTIVE' -ForegroundColor Green
-    Write-Host "        CPU: ${sCpuMax}% cap, boost OFF" -ForegroundColor Green
+    Write-Host "        CPU: ${sCpuFreq} MHz max, boost OFF" -ForegroundColor Green
     Write-Host '  =================================' -ForegroundColor Green
 }
 
@@ -942,6 +954,7 @@ elseif ($Mode -eq 'Max' -or ($Mode -eq 'Toggle' -and (Test-Silent))) {
     powercfg /setactive $targetScheme >$null 2>$null
 
     Set-CpuMax $state; Enable-Turbo
+    if ($state -and $state.Power) { Restore-PowerState $state.Power | Out-Null }
     Write-Host '  [+] CPU: 100% min/max, boost ON, all cores' -ForegroundColor Green
     Write-Host '  [+] Power scheme, sleep timeouts and battery saver: restored' -ForegroundColor Green
     Write-Host ''
