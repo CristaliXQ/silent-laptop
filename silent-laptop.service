@@ -1,0 +1,12 @@
+[Unit]
+Description=SilentLaptop Profile Daemon
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/silent 1
+ExecStop=/usr/local/bin/silent 2
+
+[Install]
+WantedBy=multi-user.target

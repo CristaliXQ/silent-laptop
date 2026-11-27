@@ -157,8 +157,9 @@ $exProc = @(
     'TextInputHost','ShellExperienceHost','LsaIso','SgrmBroker',
     'SecurityHealthSystray','SystemSettingsBroker',
     'WinStore.App','PresentationFontCache',
-    'Antigravity','language_server','ZCode',
-    'winws','v2RayTun','v2ray','xray','tun2socks','sing-box',
+    'Antigravity','language_server',
+    'winws','v2RayTun','v2ray','xray','xraycore','tun2socks','sing-box',
+    'omni-harness','msedgewebview2',
     'node','python','pythonw','git','rg','fd','curl',
     'java','javaw','loader','SyntaxLoader','SyntaxClient','Prosto','Minecraft','PrismLauncher',
     'idea64','ghidra','x64dbg','x32dbg','Cheat Engine','de4dot','dnSpy','code','discord','telegram','steam'
@@ -607,14 +608,30 @@ function Apply-Eff([switch]$Restore) {
 }
 
 function Set-AntigravityHigh {
-    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','ZCode','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
-        try { $_.PriorityClass = 'High' } catch {}
+    Init-Qos
+    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','winws','v2RayTun','v2ray','xray','xraycore','sing-box','tun2socks','omni-harness','msedgewebview2') } | ForEach-Object {
+        try {
+            $_.PriorityClass = 'High'
+            $s = New-Object EQ4+P
+            $s.V = 1
+            $s.C = 3
+            $s.S = 0
+            [void][EQ4]::SetProcessInformation($_.Handle, 4, [ref]$s, 12)
+        } catch {}
     }
 }
 
 function Set-AntigravityNormal {
-    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','ZCode','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
-        try { $_.PriorityClass = 'Normal' } catch {}
+    Init-Qos
+    Get-Process -EA SilentlyContinue | Where-Object { $_.ProcessName -in @('Antigravity','language_server','winws','v2RayTun','v2ray','xray','xraycore','sing-box','tun2socks','omni-harness','msedgewebview2') } | ForEach-Object {
+        try {
+            $_.PriorityClass = 'Normal'
+            $s = New-Object EQ4+P
+            $s.V = 1
+            $s.C = 3
+            $s.S = 0
+            [void][EQ4]::SetProcessInformation($_.Handle, 4, [ref]$s, 12)
+        } catch {}
     }
 }
 
@@ -715,8 +732,15 @@ while (Test-Path `$f) {
         }
     }
 
-    Get-Process -EA SilentlyContinue | Where-Object { `$_.ProcessName -in @('Antigravity','language_server','ZCode','winws','v2RayTun','v2ray','xray','sing-box','tun2socks') } | ForEach-Object {
-        try { if (`$_.PriorityClass -ne 'High') { `$_.PriorityClass = 'High' } } catch {}
+    Get-Process -EA SilentlyContinue | Where-Object { `$_.ProcessName -in @('Antigravity','language_server','winws','v2RayTun','v2ray','xray','xraycore','sing-box','tun2socks','omni-harness','msedgewebview2') } | ForEach-Object {
+        try {
+            if (`$_.PriorityClass -ne 'High') { `$_.PriorityClass = 'High' }
+            `$sOff = New-Object MQ4+P
+            `$sOff.V = 1
+            `$sOff.C = 3
+            `$sOff.S = 0
+            [void][MQ4]::SetProcessInformation(`$_.Handle, 4, [ref]`$sOff, 12)
+        } catch {}
     }
 
     [MQ4]::SetThreadExecutionState(0x80000041) | Out-Null
@@ -904,7 +928,7 @@ elseif ($Mode -eq 'Silent' -or ($Mode -eq 'Toggle' -and -not (Test-Silent))) {
     $c = Apply-Eff
     Write-Host "  [+] $c processes: BelowNormal + EcoQoS" -ForegroundColor Green
     Set-AntigravityHigh
-    Write-Host '  [+] Antigravity, workers & proxies: High priority' -ForegroundColor Green
+    Write-Host '  [+] OmniHarness, v2RayTun, proxies & workers: High priority' -ForegroundColor Green
     Write-Host ''
 
     Write-Host '  [*] Disabling extras (bg apps, notification sounds, updates)...'
